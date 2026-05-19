@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: appset
+spec:
+  generators:
+    - git:
+        repoURL: https://github.com/example/repo.git
+        revision: HEAD
+        directory:
+          recurse: true
+          jsonnet:
+            extVar:
+              - name: APP_NAME
+                value: '{{ .Files.Name }}'
+              - name: ENVIRONMENT
+                value: '{{ range .Items }}{{ . }}{{ end }}'
+  template:
+    metadata:
+      name: '{{ .APP_NAME }}-{{ .ENVIRONMENT }}'
+      annotations:
+        argocd.argoproj.io/sync-wave: '100'
+    spec:
+      project: default
+      source:
+        repoURL: https://github.com/example/repo.git
+        targetRevision: HEAD
+        path: apps/{{ .APP_NAME }}
+        helm:
+          valuesFile: values.yaml
+          parameters:
+            - name: environment
+              value: '{{ .ENVIRONMENT }}'
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: {{ .ENVIRONMENT }}
+      syncPolicy:
+        automated:
+          prune: true
+  params:
+    - name: ENVIRONMENT
+      value: dev, staging, prod

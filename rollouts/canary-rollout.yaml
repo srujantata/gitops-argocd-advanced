@@ -1,0 +1,39 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: my-rollout
+spec:
+  replicas: 100
+  selector:
+    matchLabels:
+      app: my-app
+  template:
+    metadata:
+      labels:
+        app: my-app
+    spec:
+      containers:
+      - name: my-container
+        image: my-image:latest
+        ports:
+        - containerPort: 80
+  strategy:
+    canary:
+      steps:
+      - setWeight: 10
+      - pause:
+          duration: "3600s"
+      - setWeight: 50
+      - analysis:
+          templates:
+          - templateRef:
+              name: my-analysis-template
+            arguments:
+              parameters:
+              - name: successRate
+                value: "95%"
+              - name: p99Latency
+                value: "200ms"
+          rollbackOnFailure: true
+  maxSurge: 1
+  maxUnavailable: 0

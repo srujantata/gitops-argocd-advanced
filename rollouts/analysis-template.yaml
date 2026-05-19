@@ -1,0 +1,53 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AnalysisTemplate
+metadata:
+  name: example-analysis-template
+spec:
+  args:
+    - name: success-rate
+      value: "0.95"
+    - name: p99-latency
+      value: "200ms"
+    - name: error-rate
+      value: "1%"
+  templates:
+    - name: check-success-rate
+      steps:
+        - set-podspec:
+            templateRef:
+              kind: ClusterAnalysisRunTemplate
+              name: example-analysis-run-template
+            args:
+              parameters:
+                - name: metric
+                  value: "sum(rate(http_requests_total{status!~'5..'}[5m])) / sum(rate(http_requests_total[5m]))"
+                - name: threshold
+                  value: "{{ .Values.success-rate }}"
+    - name: check-p99-latency
+      steps:
+        - set-podspec:
+            templateRef:
+              kind: ClusterAnalysisRunTemplate
+              name: example-analysis-run-template
+            args:
+              parameters:
+                - name: metric
+                  value: "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le)) * 1000"
+                - name: threshold
+                  value: "{{ .Values.p99-latency }}"
+    - name: check-error-rate
+      steps:
+        - set-podspec:
+            templateRef:
+              kind: ClusterAnalysisRunTemplate
+              name: example-analysis-run-template
+            args:
+              parameters:
+                - name: metric
+                  value: "sum(rate(http_requests_total{status=~'5..'}[5m])) / sum(rate(http_requests_total[5m]))"
+                - name: threshold
+                  value: "{{ .Values.error-rate }}"
+  count: 5
+  interval: 30s
+  failureCondition:
+    consecutiveFailures: 2

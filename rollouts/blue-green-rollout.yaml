@@ -1,0 +1,47 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: my-app-rollout
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: my-app
+  template:
+    metadata:
+      labels:
+        app: my-app
+    spec:
+      containers:
+      - name: my-app-container
+        image: my-app-image:v1
+        ports:
+        - containerPort: 80
+  strategy:
+    blueGreen:
+      activeService: "my-app-active"
+      previewService: "my-app-preview"
+      autoPromotionEnabled: false
+      prePromotionAnalysis:
+        steps:
+        - name: smoke-tests
+          templateRef:
+            kind: ClusterTask
+            name: my-smoke-test-task
+      postPromotionActivities:
+      - name: scale-down-old-replicaset
+        runOnce:
+          containerTemplate:
+            spec:
+              containers:
+              - name: scale-down-container
+                image: busybox
+                command: ["sh", "-c"]
+                args:
+                - "sleep 300 && kubectl scale deployment/my-app-active --replicas=0"
+      antiAffinity:
+        requiredDuringSchedulingIgnoredDuringExecution:
+        - topologyKey: "kubernetes.io/zone"
+          labelSelector:
+            matchLabels:
+              app: my-app

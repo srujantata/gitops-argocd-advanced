@@ -1,0 +1,55 @@
+name: ArgoCD Diff on PR
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  argocd-diff:
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v2
+
+    - name: Set up Go environment
+      uses: actions/setup-go@v2
+      with:
+        go-version: '1.17'
+
+    - name: Install argocd CLI
+      run: |
+        wget https://github.com/argoproj/argo-cd/releases/download/v2.4.0/argocd-linux-amd64
+        chmod +x argocd-linux-amd64
+        mv argocd-linux-amd64 /usr/local/bin/argocd
+
+    - name: Log in to ArgoCD
+      run: |
+        argocd login ${{ secrets.ARGOCD_SERVER }} --insecure --token ${{ secrets.ARGOCD_TOKEN }}
+
+    - name: Run argocd app diff for all changed applications
+      id: argocd_diff
+      run: |
+        APP_NAMES=$(argocd app list --json | jq -r '.[] | select(.sync.status == "Synced") | .name')
+        DIFF_OUTPUT=""
+        for APP_NAME in $APP_NAMES; do
+          echo "Diffing $APP_NAME"
+          diff_output=$(argocd app diff $APP_NAME --local .)
+          if [ ! -z "$diff_output" ]; then
+            DIFF_OUTPUT+="$diff_output\n"
+          fi
+        done
+        echo "::set-output name=diff::$DIFF_OUTPUT"
+
+    - name: Post PR comment with diff output
+      run: |
+        echo "## ArgoCD Diff Output" >> $GITHUB_EVENT_PATH
+        echo "${{ steps.argocd_diff.outputs.diff }}" >> $GITHUB_EVENT_PATH
+
+    - name: Fail if diff shows unexpected destructive changes
+      run: |
+        if echo "${{ steps.argocd_diff.outputs.diff }}" | grep -q "deleted PVCs\|deleted namespaces"; then
+          echo "::error::Unexpected destructive changes detected in ArgoCD diff"
+          exit 1
+        fi

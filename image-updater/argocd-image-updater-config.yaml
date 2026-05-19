@@ -1,0 +1,33 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: argocd-image-updater-config
+  namespace: argocd
+data:
+  registries.yaml: |
+    registries:
+      - type: harbor
+        url: https://harbor.yourdomain.com
+        username: your-username
+        password: your-password
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: example-app
+  namespace: argocd
+  annotations:
+    argocd-image-updater.argoproj.io/registries-configmap: argocd-image-updater-config
+    argocd-image-updater.argoproj.io/image-repository: harbor.yourdomain.com/project/repository
+    argocd-image-updater.argoproj.io/tag-strategy: semver
+    argocd-image-updater.argoproj.io/tag-regex: '^v[0-9]+.[0-9]+.[0-9]+$'
+    argocd-image-updater.argoproj.io/write-back-mode: true
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/yourusername/your-repo.git
+    targetRevision: HEAD
+    path: k8s
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: your-namespace

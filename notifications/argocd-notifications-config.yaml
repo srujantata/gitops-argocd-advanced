@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: NotificationPolicy
+metadata:
+  name: default-policy
+spec:
+  subscriptions:
+    - recipients:
+        slack:
+          channel: "#devops-alerts"
+      triggers:
+        - on-sync-succeeded
+        - on-sync-failed
+        - on-degraded
+        - on-deployed
+---
+apiVersion: argoproj.io/v1alpha1
+kind: NotificationPolicyTemplate
+metadata:
+  name: sync-success
+spec:
+  message: "[DONE] :white_check_mark: Sync succeeded for {{ .Application.Name }} in {{ .Environment.Name }}. Commit SHA: {{ .Commit.SHA }}, Author: {{ .Commit.Author }}"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: NotificationPolicyTemplate
+metadata:
+  name: sync-failed
+spec:
+  message: "[❌] :x: Sync failed for {{ .Application.Name }} in {{ .Environment.Name }}. Commit SHA: {{ .Commit.SHA }}, Author: {{ .Commit.Author }}"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: NotificationPolicyTemplate
+metadata:
+  name: sync-degraded
+spec:
+  message: "[⚠️] :warning: Sync degraded for {{ .Application.Name }} in {{ .Environment.Name }}. Commit SHA: {{ .Commit.SHA }}, Author: {{ .Commit.Author }}"
+---
+apiVersion: argoproj.io/v1alpha1
+kind: NotificationPolicyTemplate
+metadata:
+  name: deploy-success
+spec:
+  message: "[DONE] :white_check_mark: Deployed image tag {{ .Image.Tag }} for {{ .Application.Name }} in {{ .Environment.Name }}"

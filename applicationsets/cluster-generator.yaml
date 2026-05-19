@@ -1,0 +1,42 @@
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: toolchain-applications
+spec:
+  generators:
+    clusterGenerator:
+      clusters:
+        - name: in-cluster
+          context: dev
+        - name: staging
+          context: staging
+        - name: prod
+          context: prod
+      template:
+        metadata:
+          name: '{{cluster}}-toolchain'
+          namespace: toolchain-{{cluster}}
+        spec:
+          project: default
+          source:
+            repoURL: https://github.com/your-repo/argocd-apps.git
+            targetRevision: HEAD
+            path: environments/{{cluster}}
+          destination:
+            server: '{{.context}}'
+            namespace: toolchain-{{cluster}}
+          syncPolicy:
+            automated:
+              prune: true
+              selfHeal: true
+            manual: {}
+          template:
+            spec:
+              project: default
+              source:
+                repoURL: https://github.com/your-repo/argocd-apps.git
+                targetRevision: HEAD
+                path: environments/{{cluster}}
+              destination:
+                server: '{{.context}}'
+                namespace: toolchain-{{cluster}}
